@@ -12,18 +12,18 @@ from sentence_transformers import SentenceTransformer, util
 import cairosvg
 import signal
 
-input_folder = 'Your_test_image_folder'
-igen_output_folder = 'Your_ISVGEN_results_folder'
-tgen_output_folder = 'Your_TSVGEN_results_folder'
-test_dataset_path = 'Your_UniSVG_test_json_path'
-model_answer_path = 'Your_Model_answer_json_path'
-output_json_path = 'Your_final_score_output_path'
+input_folder = 'images'
+igen_output_folder = 'results/isvgen'
+tgen_output_folder = 'results/tsvgen'
+test_dataset_path = 'test_dummy.json'
+model_answer_path = 'inference_results.json'
+output_json_path = 'final_score.json'
 
 # 初始化 LPIPS 模型
 lpips_model = lpips.LPIPS(net='alex')
 
 # 加载 CLIP 模型
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "cpu"
 clip_model_path = "openai/clip-vit-large-patch14-336"
 clip_model = CLIPModel.from_pretrained(clip_model_path).to(device)
 clip_processor = CLIPProcessor.from_pretrained(clip_model_path)
@@ -33,7 +33,7 @@ sbert_model = SentenceTransformer('all-MiniLM-L6-v2')
 
 # 定义评价函数
 def evaluate_images(original_image_path, generated_image_path):
-    original_image = Image.open(original_image_path).convert('RGB')
+    original_image = Image.open(original_image_path).convert('RGB').resize((336, 336))
     generated_image = Image.open(generated_image_path).convert('RGB')
 
     original_image_np = np.array(original_image)
@@ -474,6 +474,8 @@ for t in type_metrics:
             average_sbert_score = type_metrics[t]['sbert_score'] / type_samples[t]
             final_results['type_metrics'][t]['bertscore'] = average_bertscore
             final_results['type_metrics'][t]['sbert_score'] = average_sbert_score
+            final_results['type_metrics'][t]['bertscore'] = average_bertscore
+            final_results['type_metrics'][t]['sbert_score'] = average_sbert_score
             print(f"  bertscore: {average_bertscore:.2f}")
             print(f"  sbert_score: {average_sbert_score:.2f}")
     else:
@@ -486,20 +488,22 @@ def calculate_isvgen_tsvgen_score(metrics):
     clip_score = metrics['clip_score'] * 0.6
     return ssim + lpips + clip_score
 
-isvgen_score = calculate_isvgen_tsvgen_score(final_results['type_metrics']['ISVGEN'])
-tsvgen_score = calculate_isvgen_tsvgen_score(final_results['type_metrics']['TSVGEN'])
+default_metrics = {'ssim': 0, 'lpips': 1, 'clip_score': 0, 'psnr': 0, 'accuracy': 0, 'bertscore': 0, 'sbert_score': 0}
+
+isvgen_score = calculate_isvgen_tsvgen_score(final_results['type_metrics'].get('ISVGEN', default_metrics))
+tsvgen_score = calculate_isvgen_tsvgen_score(final_results['type_metrics'].get('TSVGEN', default_metrics))
 
 # 计算easy_acc
 easy_acc = (
-    final_results['type_metrics']['CSVGUN_size']['accuracy'] * 50 +
-    final_results['type_metrics']['CSVGUN_shape']['accuracy'] * 50 +
-    final_results['type_metrics']['CSVGUN_transform']['accuracy'] * 50
+    final_results['type_metrics'].get('CSVGUN_size', default_metrics)['accuracy'] * 50 +
+    final_results['type_metrics'].get('CSVGUN_shape', default_metrics)['accuracy'] * 50 +
+    final_results['type_metrics'].get('CSVGUN_transform', default_metrics)['accuracy'] * 50
 ) / (50 + 50 + 50)
 
 # 计算hard_acc
 hard_acc = (
-    (final_results['type_metrics']['ISVGUN_color']['accuracy'] + final_results['type_metrics']['CSVGUN_color']['accuracy']) / 2 * 100 +
-    (final_results['type_metrics']['ISVGUN_category']['accuracy'] + final_results['type_metrics']['CSVGUN_category']['accuracy']) / 2 * 100
+    (final_results['type_metrics'].get('ISVGUN_color', default_metrics)['accuracy'] + final_results['type_metrics'].get('CSVGUN_color', default_metrics)['accuracy']) / 2 * 100 +
+    (final_results['type_metrics'].get('ISVGUN_category', default_metrics)['accuracy'] + final_results['type_metrics'].get('CSVGUN_category', default_metrics)['accuracy']) / 2 * 100
 ) / (100 + 100)
 
 # 计算BERTScore和SBERT的综合得分
@@ -515,12 +519,12 @@ def calculate_bert_sbert_score(metrics_list):
     return total_bertscore / total_weight, total_sbert_score / total_weight
 
 bert_sbert_metrics = [
-    {'bertscore': final_results['type_metrics']['CSVGUN_usage']['bertscore'], 'sbert_score': final_results['type_metrics']['CSVGUN_usage']['sbert_score'], 'weight': 200},
-    {'bertscore': final_results['type_metrics']['CSVGUN_description']['bertscore'], 'sbert_score': final_results['type_metrics']['CSVGUN_description']['sbert_score'], 'weight': 200},
-    {'bertscore': final_results['type_metrics']['ISVGUN_usage']['bertscore'], 'sbert_score': final_results['type_metrics']['ISVGUN_usage']['sbert_score'], 'weight': 200},
-    {'bertscore': final_results['type_metrics']['ISVGUN_description']['bertscore'], 'sbert_score': final_results['type_metrics']['ISVGUN_description']['sbert_score'], 'weight': 200},
-    {'bertscore': final_results['type_metrics']['CSVGUN_rect']['bertscore'], 'sbert_score': final_results['type_metrics']['CSVGUN_rect']['sbert_score'], 'weight': 100},
-    {'bertscore': final_results['type_metrics']['CSVGUN_circle']['bertscore'], 'sbert_score': final_results['type_metrics']['CSVGUN_circle']['sbert_score'], 'weight': 100}
+    {'bertscore': final_results['type_metrics'].get('CSVGUN_usage', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('CSVGUN_usage', default_metrics)['sbert_score'], 'weight': 200},
+    {'bertscore': final_results['type_metrics'].get('CSVGUN_description', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('CSVGUN_description', default_metrics)['sbert_score'], 'weight': 200},
+    {'bertscore': final_results['type_metrics'].get('ISVGUN_usage', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('ISVGUN_usage', default_metrics)['sbert_score'], 'weight': 200},
+    {'bertscore': final_results['type_metrics'].get('ISVGUN_description', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('ISVGUN_description', default_metrics)['sbert_score'], 'weight': 200},
+    {'bertscore': final_results['type_metrics'].get('CSVGUN_rect', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('CSVGUN_rect', default_metrics)['sbert_score'], 'weight': 100},
+    {'bertscore': final_results['type_metrics'].get('CSVGUN_circle', default_metrics)['bertscore'], 'sbert_score': final_results['type_metrics'].get('CSVGUN_circle', default_metrics)['sbert_score'], 'weight': 100}
 ]
 
 bertscore, sbert_score = calculate_bert_sbert_score(bert_sbert_metrics)

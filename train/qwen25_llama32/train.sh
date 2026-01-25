@@ -1,6 +1,8 @@
+cd train/qwen25_llama32/LLaMA-Factory
+
 deepspeed src/train.py \
     --deepspeed examples/deepspeed/ds_z3_config.json \
-    --model_name_or_path Qwen/Qwen2.5-VL-7B-Instruct \
+    --model_name_or_path Qwen/Qwen2-VL-2B-Instruct \
     --stage sft \
     --do_train \
     --dataset unisvg \
@@ -11,7 +13,7 @@ deepspeed src/train.py \
     --freeze_language_model false \
     --overwrite_cache \
     --bf16 True \
-    --output_dir your_output_dir \
+    --output_dir ../../../output_model \
     --num_train_epochs 3 \
     --per_device_train_batch_size 1 \
     --gradient_accumulation_steps 8 \
@@ -25,6 +27,6 @@ deepspeed src/train.py \
     --lr_scheduler_type "cosine" \
     --logging_steps 5 \
     --cutoff_len 20000 \
-    --preprocessing_num_workers 64 \
+    --preprocessing_num_workers 4 \
     --plot_loss \
     --report_to "tensorboard" \

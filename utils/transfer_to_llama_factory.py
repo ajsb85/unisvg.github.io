@@ -34,10 +34,10 @@ def transform_data(input_data):
 
 def main():
     # 原始 JSON 文件路径
-    input_file_path = 'your_llava_UniSVG_json_path.json'
+    input_file_path = 'llava_UniSVG_dummy.json'
 
     # 新的 JSON 文件路径
-    output_file_path = 'output_llama_UniSVG_json_path.json'
+    output_file_path = 'llama_UniSVG_train.json'
 
     # 读取原始 JSON 文件
     with open(input_file_path, 'r') as f:
